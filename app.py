@@ -39,7 +39,21 @@ st.write("Paste a link below. It is only read as text and is never opened.")
 model = train_model()
 link = st.text_input("Link to check")
 
-if st.button("Check link", type="primary") and link.strip():
+clicked = st.button("Check link", type="primary")
+bare = "/" not in clean_link(link).rstrip("/")
+
+if clicked and link.strip() and bare:
+    st.warning("I can't judge a website name on its own. The training data is biased for these links.")
+elif clicked and link.strip():
+    features = clues(clean_link(link))
+    score = model.predict_proba(pd.DataFrame([features]))[0][1]
+    if score >= 0.5:
+        st.error("⚠️ This link looks suspicious")
+    else:
+        st.success("No strong warning signs found (this does not prove it is safe)")
+    st.write(f"Model's phishing score: {score * 100:.0f} out of 100")
+    st.subheader("Clues found in this link")
+    st.table(pd.DataFrame({"clue": list(features), "value": list(features.values())}))
     features = clues(clean_link(link))
     score = model.predict_proba(pd.DataFrame([features]))[0][1]
     if score >= 0.5:
