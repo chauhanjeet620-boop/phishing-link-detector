@@ -42,7 +42,9 @@ link = st.text_input("Link to check")
 clicked = st.button("Check link", type="primary")
 bare = "/" not in clean_link(link).rstrip("/")
 
-if clicked and link.strip() and bare:
+if clicked and " " in link.strip():
+    st.warning("That is not a link. Please paste a link without spaces.")
+elif clicked and link.strip() and bare:
     st.warning("I can't judge a website name on its own. The training data is biased for these links.")
 elif clicked and link.strip():
     features = clues(clean_link(link))
