@@ -74,4 +74,9 @@ elif clicked and link.strip():
     with st.expander("See all clues"):
         st.table(pd.DataFrame({"clue": list(found), "value": list(found.values())}))
 
-with st.expander("💡 How does it
+with st.expander("💡 How does it work?"):
+    st.write("The app counts nine clues in the link. A Random Forest model, "
+             "trained on real and phishing links, turns them into a score.")
+
+st.caption("Student research project. In testing it missed about 23% of phishing links "
+           "and wrongly flagged about 19% of real ones. The dataset has known bias.")
