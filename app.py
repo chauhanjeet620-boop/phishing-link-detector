@@ -1,10 +1,11 @@
 """Phishing link detector demo. Run: python -m streamlit run app.py"""
-import re, math
+import io, re, math
 from collections import Counter
 from difflib import get_close_matches
 import pandas as pd
 import numpy as np
 import cv2
+from PIL import Image
 from urllib.parse import urlparse, parse_qs
 import streamlit as st
 from sklearn.pipeline import make_pipeline
@@ -137,6 +138,42 @@ def show_qr(content):
     for sign in signs:
         st.write("🔸 " + sign)
 
+def email_signs(sender, body):
+    """Fixed rules for common warning signs in a fake email."""
+    signs, _ = sms_signs(body)
+    sender = sender.strip().lower()
+    text = body.lower()
+    if "@" in sender:
+        domain = sender.split("@")[-1].strip("> ")
+        for site in lookalikes(domain):
+            signs.append(f"Sender's address looks like a copy of {site}")
+        if domain in ["gmail.com", "yahoo.com", "outlook.com", "hotmail.com"] and re.search(
+                r"bank|kyc|account|support team|income tax|customer care", text):
+            signs.append(f"Claims to be official but comes from a free {domain} address")
+        if domain.endswith(ODD_ENDINGS):
+            signs.append(f"Sender uses an unusual ending: {domain}")
+    if re.search(r"dear (customer|user|sir|madam|member|account holder)", text):
+        signs.append("Does not use your name")
+    if re.search(r"\.(exe|scr|apk|js|bat|zip|html?)\b(?!/)", re.sub(r"https?://\S+", "", text)):
+        signs.append("Mentions a risky type of attachment")
+    return list(dict.fromkeys(signs))
+
+def image_check(file_bytes):
+    """Looks for labels inside the picture file. It does not study the picture itself."""
+    picture = Image.open(io.BytesIO(file_bytes))
+    exif = picture.getexif()
+    software = str(exif.get(305, ""))
+    notes = " ".join([software] + [f"{k} {v}" for k, v in picture.info.items() if isinstance(v, str)]).lower()
+    found = [n for n in ["midjourney", "dall-e", "dall·e", "stable diffusion", "firefly", "comfyui",
+                         "sampler:"] if n in notes]
+    if found or b"trainedAlgorithmicMedia" in file_bytes or "parameters" in picture.info or "prompt" in picture.info:
+        return "ai", "The file contains a label or settings left by an AI tool."
+    camera = f"{exif.get(271, '')} {exif.get(272, '')}".strip()
+    if camera:
+        return "camera", f"The file says it was taken with: {camera}. Such details can be edited or faked."
+    return "unknown", ("No AI label and no camera details. Screenshots, WhatsApp and websites often "
+                       "remove them, so this says nothing either way.")
+
 def use_example(text):
     st.session_state["link"] = text
 
@@ -182,7 +219,7 @@ st.markdown('<div class="hero"><h1>🛡️ Phishing Link Detector</h1>'
 
 model = train_model()
 history = st.session_state.setdefault("history", [])
-scan, qr, sms, many, game, about = st.tabs(["🔍 Scan", "🔳 Scan QR", "📩 Check SMS", "📋 Check many", "🎮 Spot the phish", "📊 Research"])
+scan, qr, sms, mail, photo, many, game = st.tabs(["🔍 Scan", "🔳 Scan QR", "📩 Check SMS", "📧 Email", "🖼️ AI image", "📋 Check many", "🎮 Spot the phish"])
 
 with scan:
     left, right = st.columns(2)
@@ -244,6 +281,36 @@ with sms:
         st.info("Lost money or shared details in India? Call 1930 quickly or visit cybercrime.gov.in, "
                 "and contact your bank.")
 
+with mail:
+    sender = st.text_input("Sender's email address")
+    body = st.text_area("Paste the email message. Remove private details first.")
+    if st.button("📧 Check email", type="primary") and body.strip():
+        signs = email_signs(sender, body)
+        if len(signs) >= 2:
+            card("#ff4d6d", "🚨", "Likely a fake email", "Do not click links, open files or reply.")
+        elif signs:
+            card("#ffd166", "⚠️", "Be careful", "Contact the company using its official website.")
+        else:
+            card("#ffd166", "🤔", "No common warning signs found", "This does not prove the email is genuine.")
+        for sign in signs:
+            st.write("🔸 " + sign)
+
+with photo:
+    st.write("Looks for **AI labels hidden in the file**. It cannot judge the picture by how it looks.")
+    upload = st.file_uploader("Upload the original image file", type=["png", "jpg", "jpeg", "webp"], key="photo")
+    if upload:
+        st.image(upload, width=250)
+        try:
+            kind, why = image_check(upload.getvalue())
+        except Exception:
+            kind, why = "unknown", "This file could not be read."
+        if kind == "ai":
+            card("#ff4d6d", "🤖", "Marked as AI-made", why)
+        elif kind == "camera":
+            card("#ffd166", "📷", "Camera details found", why)
+        else:
+            card("#ffd166", "🤷", "Can't tell", why)
+
 with many:
     text = st.text_area("Paste one link on each line (up to 20)")
     if st.button("Check all") and text.strip():
@@ -273,7 +340,7 @@ with game:
                 st.error("Not quite. Look for odd words, numbers and hyphens.")
     st.subheader(f"Your score: {right_answers} / {len(questions)}")
 
-with about:
+with st.expander("📊 Research results"):
     st.write("Three models were tested with 18 link clues. Lower is better.")
     results = pd.DataFrame({"Missed phishing %": [25.6, 22.6, 19.7], "False alarms %": [15.8, 19.4, 20.5]},
                            index=["Random Forest", "XGBoost", "Neural network"])
