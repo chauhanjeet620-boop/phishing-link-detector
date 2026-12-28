@@ -63,6 +63,40 @@ def lookalikes(link):
         for w in words)]
     return found[:2]
 
+SHORTENERS = ["bit.ly", "tinyurl.com", "cutt.ly", "is.gd", "t.ly", "rb.gy", "shorturl.at", "goo.su", "ow.ly"]
+ODD_ENDINGS = (".xyz", ".top", ".click", ".icu", ".buzz", ".cfd", ".sbs", ".vip", ".work", ".loan", ".tk", ".ml")
+
+def sms_signs(message):
+    """Common warning signs in a scam SMS. These are fixed rules, not the neural network."""
+    text = message.lower()
+    links = [x.rstrip(".,;:!)") for x in re.findall(
+        r"(?:https?://|www\.)\S+|\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/\S*)?", text)]
+    signs = []
+    for link in links:
+        host = re.split(r"[/?#]", clean_link(link))[0]
+        if host in SHORTENERS:
+            signs.append(f"Short link ({host}) hides where it really goes")
+        if host.endswith(ODD_ENDINGS):
+            signs.append(f"Unusual website ending: {host}")
+        if re.match(r"^(\d{1,3}\.){3}\d{1,3}", host):
+            signs.append("Link is a number address")
+        if ".apk" in link:
+            signs.append("Link downloads an app file (.apk). Do not install it")
+        if link.startswith("http://"):
+            signs.append("Link does not use https")
+        for site in lookalikes(link):
+            signs.append(f"Website name looks like a copy of {site}")
+    rules = [
+        (r"urgent|immediately|today|within \d+|expire|last chance|tonight", "Rushes you to act"),
+        (r"block|suspend|deactivat|freez|disconnect", "Threatens to block or cut off something"),
+        (r"won|winner|lottery|prize|reward|cashback|refund|free|claim|bonus", "Promises money or a gift"),
+        (r"kyc|pan card|aadhaar|password|cvv|(?<!not )(?<!never )(share|send|enter)( your| the)? (otp|pin)",
+         "Asks about private details"),
+        (r"credited|fund|loan approved|withdraw", "Talks about money you did not ask for"),
+    ]
+    signs += [note for pattern, note in rules if re.search(r"\b(?:" + pattern + ")", text)]
+    return list(dict.fromkeys(signs)), links
+
 def use_example(text):
     st.session_state["link"] = text
 
@@ -108,7 +142,7 @@ st.markdown('<div class="hero"><h1>🛡️ Phishing Link Detector</h1>'
 
 model = train_model()
 history = st.session_state.setdefault("history", [])
-scan, many, game, about = st.tabs(["🔍 Scan", "📋 Check many", "🎮 Spot the phish", "📊 Research"])
+scan, sms, many, game, about = st.tabs(["🔍 Scan", "📩 Check SMS", "📋 Check many", "🎮 Spot the phish", "📊 Research"])
 
 with scan:
     left, right = st.columns(2)
@@ -143,6 +177,21 @@ with scan:
     if history:
         st.subheader("Your recent scans")
         st.table(pd.DataFrame(history[-5:][::-1]))
+
+with sms:
+    message = st.text_area("Paste the whole SMS here. Remove your name and numbers first.")
+    if st.button("📩 Check message", type="primary") and message.strip():
+        signs, links = sms_signs(message)
+        if len(signs) >= 2:
+            card("#ff4d6d", "🚨", "Likely a scam", "Do not tap the link or reply.")
+        elif signs:
+            card("#ffd166", "⚠️", "Be careful", "Check with the company using its official app or website.")
+        else:
+            card("#ffd166", "🤔", "No common scam signs found", "This does not prove the message is safe.")
+        for sign in signs:
+            st.write("🔸 " + sign)
+        st.info("Lost money or shared details in India? Call 1930 quickly or visit cybercrime.gov.in, "
+                "and contact your bank.")
 
 with many:
     text = st.text_area("Paste one link on each line (up to 20)")
