@@ -3,6 +3,9 @@ import re, math
 from collections import Counter
 from difflib import get_close_matches
 import pandas as pd
+import numpy as np
+import cv2
+from urllib.parse import urlparse, parse_qs
 import streamlit as st
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -97,6 +100,43 @@ def sms_signs(message):
     signs += [note for pattern, note in rules if re.search(r"\b(?:" + pattern + ")", text)]
     return list(dict.fromkeys(signs)), links
 
+def read_qr(file_bytes):
+    """Returns the text hidden in a QR picture, or an empty string."""
+    image = cv2.imdecode(np.frombuffer(file_bytes, np.uint8), cv2.IMREAD_GRAYSCALE)
+    if image is None:
+        return ""
+    bordered = cv2.copyMakeBorder(image, 40, 40, 40, 40, cv2.BORDER_CONSTANT, value=255)
+    return cv2.QRCodeDetector().detectAndDecode(bordered)[0]
+
+def show_qr(content):
+    if content.lower().startswith("upi://"):
+        info = {k: v[0] for k, v in parse_qs(urlparse(content).query).items()}
+        card("#ffd166", "💸", "This is a UPI payment code", "Scanning it is for SENDING money.")
+        st.write("**Pays to:**")
+        st.code(info.get("pa", "not shown"))
+        st.write("**Name written in the code** (anyone can type any name):")
+        st.code(info.get("pn", "not shown"))
+        if info.get("am"):
+            st.write("**Amount already filled in:**")
+            st.code("Rs " + info["am"])
+        st.error("You never need to enter your UPI PIN to receive money.")
+        return
+    st.write("**Hidden inside this QR code:**")
+    st.code(content)
+    if not re.match(r"^(https?://|www\.)", content.lower()):
+        st.info("This is not a web link or a UPI payment code.")
+        return
+    signs = sms_signs(content)[0]
+    verdict, score = judge(content)
+    if (score is not None and score >= 0.5) or signs:
+        card("#ff4d6d", "🚨", "Be very careful", "Do not open this link unless you are sure who made the code.")
+    else:
+        card("#ffd166", "🤔", "No strong warning signs found", "This does not prove the code is safe.")
+    if score is not None:
+        st.progress(score, text=f"Phishing score: {score * 100:.0f} out of 100")
+    for sign in signs:
+        st.write("🔸 " + sign)
+
 def use_example(text):
     st.session_state["link"] = text
 
@@ -142,7 +182,7 @@ st.markdown('<div class="hero"><h1>🛡️ Phishing Link Detector</h1>'
 
 model = train_model()
 history = st.session_state.setdefault("history", [])
-scan, sms, many, game, about = st.tabs(["🔍 Scan", "📩 Check SMS", "📋 Check many", "🎮 Spot the phish", "📊 Research"])
+scan, qr, sms, many, game, about = st.tabs(["🔍 Scan", "🔳 Scan QR", "📩 Check SMS", "📋 Check many", "🎮 Spot the phish", "📊 Research"])
 
 with scan:
     left, right = st.columns(2)
@@ -177,6 +217,17 @@ with scan:
     if history:
         st.subheader("Your recent scans")
         st.table(pd.DataFrame(history[-5:][::-1]))
+
+with qr:
+    st.write("**Would you scan this? Check it first.** Nothing inside the code is opened or paid.")
+    picture = st.file_uploader("Upload a picture of a QR code", type=["png", "jpg", "jpeg"])
+    if picture:
+        st.image(picture, width=220)
+        content = read_qr(picture.getvalue())
+        if content:
+            show_qr(content)
+        else:
+            st.warning("I couldn't read a QR code. Crop the picture close to the code and try again.")
 
 with sms:
     message = st.text_area("Paste the whole SMS here. Remove your name and numbers first.")
