@@ -1,4 +1,4 @@
-"""Phishing link detector demo. Run: python -m streamlit run app.py"""
+"""TrustCheck: scam and phishing checker. Run: python -m streamlit run app.py"""
 import io, re, math
 from collections import Counter
 from difflib import get_close_matches
@@ -200,22 +200,35 @@ def card(colour, icon, title, note):
     st.markdown(f'<div class="card" style="border-color:{colour}"><div class="big">{icon}</div>'
                 f'<h3 style="color:{colour}">{title}</h3><p>{note}</p></div>', unsafe_allow_html=True)
 
-st.set_page_config(page_title="Phishing Link Detector", page_icon="🛡️")
+st.set_page_config(page_title="TrustCheck", page_icon="✅")
 st.markdown("""<style>
-.stApp {background: radial-gradient(circle at top, #13294b 0%, #070b14 60%); color: #e8f0ff;}
-.stApp p, .stApp label, .stApp h2, .stApp h3, .stApp li {color: #e8f0ff;}
-.hero {text-align:center; padding:1.5rem; border:1px solid #2de2e6; border-radius:18px;
-       box-shadow:0 0 25px rgba(45,226,230,.35); margin-bottom:1rem;}
-.hero h1 {color:#2de2e6; margin:0;}
-.card {text-align:center; border:2px solid; border-radius:16px; padding:1rem; margin:1rem 0;
-       background:rgba(255,255,255,.04);}
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap');
+.stApp {background: linear-gradient(160deg, #0b1020 0%, #111a36 55%, #1b1240 100%); color:#eef2ff;
+        font-family:'Poppins', sans-serif;}
+.stApp p, .stApp label, .stApp h2, .stApp h3, .stApp li, .stApp button p {font-family:'Poppins', sans-serif; color:#eef2ff;}
+.hero {text-align:center; padding:2rem 1rem 1.2rem;}
+.hero h1 {font-size:3.4rem; font-weight:800; margin:0; padding:0;
+          background:linear-gradient(90deg,#34d399,#38bdf8,#a78bfa); -webkit-background-clip:text;
+          -webkit-text-fill-color:transparent;}
+.chip {display:inline-block; margin:.25rem; padding:.25rem .8rem; border-radius:99px; font-size:.85rem;
+       border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.06);}
+.stTabs [data-baseweb="tab-list"] {gap:.4rem; flex-wrap:wrap;}
+.stTabs [data-baseweb="tab"] {background:rgba(255,255,255,.06); border-radius:99px; padding:.3rem 1rem; height:auto;}
+.stTabs [aria-selected="true"] {background:linear-gradient(90deg,#059669,#2563eb);}
+.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] {display:none;}
+.stButton button, .stDownloadButton button {border:0; border-radius:99px; padding:.5rem 1.4rem;
+        background:linear-gradient(90deg,#059669,#2563eb);}
+.card {text-align:center; border:1px solid; border-radius:22px; padding:1.4rem; margin:1rem 0;
+       background:rgba(255,255,255,.06); box-shadow:0 10px 30px rgba(0,0,0,.35);}
 .big {font-size:3rem;}
-.stButton button {border-radius:12px; border:1px solid #2de2e6; background:#0e1a30; color:#e8f0ff;}
-textarea, input {background:#0e1a30 !important; color:#e8f0ff !important;}
+textarea, input {background:#151d3b !important; color:#eef2ff !important;}
+[data-testid="stFileUploaderDropzone"] {background:#151d3b;}
+[data-testid="stExpander"] {background:rgba(255,255,255,.04); border-radius:16px;}
 </style>""", unsafe_allow_html=True)
-st.markdown('<div class="hero"><h1>🛡️ Phishing Link Detector</h1>'
-            '<p>Can you trust that link? It is read as text and never opened.</p></div>',
-            unsafe_allow_html=True)
+st.markdown('<div class="hero"><h1>✅ TrustCheck</h1><p>Check before you click, scan or reply.</p>'
+            '<span class="chip">🔗 Links</span><span class="chip">🔳 QR codes</span>'
+            '<span class="chip">📩 SMS</span><span class="chip">📧 Email</span>'
+            '<span class="chip">🖼️ Image labels</span></div>', unsafe_allow_html=True)
 
 model = train_model()
 history = st.session_state.setdefault("history", [])
