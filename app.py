@@ -1,6 +1,7 @@
 """Phishing link detector demo. Run: python -m streamlit run app.py"""
 import re, math
 from collections import Counter
+from difflib import get_close_matches
 import pandas as pd
 import streamlit as st
 from sklearn.pipeline import make_pipeline
@@ -44,53 +45,139 @@ def train_model():
                           max_iter=30, early_stopping=True, random_state=42))
     return model.fit(X.iloc[order], y.iloc[order])
 
+KNOWN = ["google.com", "google.co.in", "youtube.com", "facebook.com", "instagram.com",
+         "whatsapp.com", "amazon.com", "amazon.in", "flipkart.com", "paypal.com", "paytm.com",
+         "microsoft.com", "apple.com", "netflix.com", "linkedin.com", "github.com",
+         "wikipedia.org", "snapchat.com", "pinterest.com", "irctc.co.in"]
+
+def lookalikes(link):
+    """Up to two well-known sites that this link seems to imitate."""
+    host = re.split(r"[/?#]", clean_link(link))[0].split("@")[-1].split(":")[0]
+    if any(host == k or host.endswith("." + k) for k in KNOWN):
+        return []  # it really is on a known site
+    swap = lambda t: t.replace("0", "o").replace("1", "l").replace("rn", "m").replace("vv", "w")
+    words = {swap(w) for w in re.split(r"[.\-]", host) if len(w) >= 4}
+    names = {k: k.split(".")[0] for k in KNOWN}
+    found = [k for k, name in names.items() if any(
+        w == name or (len(name) >= 5 and (w.startswith(name) or get_close_matches(w, [name], cutoff=0.8)))
+        for w in words)]
+    return found[:2]
+
 def use_example(text):
     st.session_state["link"] = text
 
+def judge(link):
+    """Returns (verdict, score). Score is None when the app will not judge."""
+    link = link.strip()
+    if " " in link:
+        return "Not a link", None
+    if "/" not in clean_link(link).rstrip("/"):
+        return "Can't judge a website name", None
+    score = float(model.predict_proba(pd.DataFrame([clues(clean_link(link))]))[0][1])
+    return ("High risk" if score >= 0.8 else "Medium risk" if score >= 0.5 else "No strong warning signs"), score
+
+def warning_signs(found):
+    checks = [(found["risky_words"], "Contains words often used in scams"),
+              (found["ip_address"], "Uses a number address instead of a name"),
+              (found["has_at"], "Contains an @ symbol"),
+              (found["host_hyphens"] >= 2, "Many hyphens in the website name"),
+              (found["subdomains"] >= 2, "Many parts before the main name"),
+              (found["length"] > 75, "Very long link")]
+    return [text for hit, text in checks if hit]
+
+def card(colour, icon, title, note):
+    st.markdown(f'<div class="card" style="border-color:{colour}"><div class="big">{icon}</div>'
+                f'<h3 style="color:{colour}">{title}</h3><p>{note}</p></div>', unsafe_allow_html=True)
+
 st.set_page_config(page_title="Phishing Link Detector", page_icon="🛡️")
-st.title("🛡️ Phishing Link Detector")
-st.write("**Can you trust that link?** Paste it below. It is never opened.")
+st.markdown("""<style>
+.stApp {background: radial-gradient(circle at top, #13294b 0%, #070b14 60%); color: #e8f0ff;}
+.stApp p, .stApp label, .stApp h2, .stApp h3, .stApp li {color: #e8f0ff;}
+.hero {text-align:center; padding:1.5rem; border:1px solid #2de2e6; border-radius:18px;
+       box-shadow:0 0 25px rgba(45,226,230,.35); margin-bottom:1rem;}
+.hero h1 {color:#2de2e6; margin:0;}
+.card {text-align:center; border:2px solid; border-radius:16px; padding:1rem; margin:1rem 0;
+       background:rgba(255,255,255,.04);}
+.big {font-size:3rem;}
+.stButton button {border-radius:12px; border:1px solid #2de2e6; background:#0e1a30; color:#e8f0ff;}
+textarea, input {background:#0e1a30 !important; color:#e8f0ff !important;}
+</style>""", unsafe_allow_html=True)
+st.markdown('<div class="hero"><h1>🛡️ Phishing Link Detector</h1>'
+            '<p>Can you trust that link? It is read as text and never opened.</p></div>',
+            unsafe_allow_html=True)
 
 model = train_model()
+history = st.session_state.setdefault("history", [])
+scan, many, game, about = st.tabs(["🔍 Scan", "📋 Check many", "🎮 Spot the phish", "📊 Research"])
 
-st.write("Try an example:")
-left, right = st.columns(2)
-left.button("📘 Wikipedia page", on_click=use_example,
-            args=("en.wikipedia.org/wiki/Computer",))
-right.button("🎣 Made-up trap", on_click=use_example,
-             args=("secure-login-verify.account-update.example.com/bank",))
+with scan:
+    left, right = st.columns(2)
+    left.button("📘 Try a Wikipedia page", on_click=use_example, args=("en.wikipedia.org/wiki/Computer",))
+    right.button("🎣 Try a made-up trap", on_click=use_example,
+                 args=("secure-login-verify.account-update.example.com/bank",))
+    link = st.text_input("Link to check", key="link")
+    if st.button("🔍 Scan link", type="primary") and link.strip():
+        verdict, score = judge(link)
+        guesses = [] if " " in link.strip() else lookalikes(link)
+        if guesses:
+            st.error("🕵️ This looks like it may be copying a well-known site.")
+            st.write("**Did you mean " + " or ".join(f"`{g}`" for g in guesses) + "?**")
+            st.caption("Type the address yourself instead of tapping a link you were sent.")
+        if score is None:
+            card("#ffd166", "🤔", verdict, "Please paste a full page link without spaces.")
+        else:
+            colour, icon = (("#ff4d6d", "🚨") if score >= 0.8 else
+                            ("#ffd166", "⚠️") if score >= 0.5 else ("#06d6a0", "✅"))
+            card(colour, icon, verdict, "This is an estimate, not proof that a link is safe or unsafe.")
+            st.progress(score, text=f"Phishing score: {score * 100:.0f} out of 100")
+            found = clues(clean_link(link))
+            a, b, c = st.columns(3)
+            a.metric("Length", found["length"])
+            b.metric("Slashes", found["slashes"])
+            c.metric("Risky words", found["risky_words"])
+            for sign in warning_signs(found):
+                st.write("🔸 " + sign)
+            with st.expander("See all 18 clues"):
+                st.table(pd.DataFrame({"clue": list(found), "value": [str(round(v, 2)) for v in found.values()]}))
+            history.append({"link": link, "result": verdict, "score": f"{score * 100:.0f}"})
+    if history:
+        st.subheader("Your recent scans")
+        st.table(pd.DataFrame(history[-5:][::-1]))
 
-link = st.text_input("Link to check", key="link")
-clicked = st.button("🔍 Check link", type="primary")
-bare = "/" not in clean_link(link).rstrip("/")
+with many:
+    text = st.text_area("Paste one link on each line (up to 20)")
+    if st.button("Check all") and text.strip():
+        rows = []
+        for item in [t for t in text.splitlines() if t.strip()][:20]:
+            verdict, score = judge(item)
+            rows.append({"link": item, "result": verdict, "score": "-" if score is None else f"{score * 100:.0f}"})
+        table = pd.DataFrame(rows)
+        st.table(table)
+        st.download_button("⬇️ Download results", table.to_csv(index=False), "results.csv")
 
-if clicked and " " in link.strip():
-    st.warning("That is not a link. Please paste a link without spaces.")
-elif clicked and link.strip() and bare:
-    st.warning("I can't judge a website name on its own. The training data is biased for these links.")
-elif clicked and link.strip():
-    found = clues(clean_link(link))
-    score = float(model.predict_proba(pd.DataFrame([found]))[0][1])
-    if score >= 0.8:
-        st.error("🚨 High risk: this link looks suspicious")
-    elif score >= 0.5:
-        st.warning("⚠️ Medium risk: this link looks suspicious")
-    else:
-        st.success("✅ No strong warning signs (this does not prove it is safe)")
-    st.progress(score, text=f"Phishing score: {score * 100:.0f} out of 100")
+with game:
+    st.write("Which would you not trust? These links are made up.")
+    questions = [
+        ("library.example.org/books/history", "paypa1-secure.example.net/login", 1),
+        ("account-verify.bank-update.example.com/confirm", "school.example.edu/timetable", 0),
+        ("shop.example.com/cart", "192.0.2.15/bank/password", 1),
+    ]
+    right_answers = 0
+    for i, (first, second, bad) in enumerate(questions):
+        pick = st.radio(f"Round {i + 1}", [first, second], index=None, key=f"q{i}")
+        if pick:
+            if pick == [first, second][bad]:
+                right_answers += 1
+                st.success("Correct! That one has warning signs.")
+            else:
+                st.error("Not quite. Look for odd words, numbers and hyphens.")
+    st.subheader(f"Your score: {right_answers} / {len(questions)}")
 
-    st.subheader("What's in this link")
-    a, b, c = st.columns(3)
-    a.metric("Length", found["length"])
-    b.metric("Slashes", found["slashes"])
-    c.metric("Risky words", found["risky_words"])
-    with st.expander("See all clues"):
-        shown = {k: str(round(v, 2)) for k, v in found.items()}
-        st.table(pd.DataFrame({"clue": list(shown), "value": list(shown.values())}))
-
-with st.expander("💡 How does it work?"):
-    st.write("The app measures 18 clues in the link. A neural network, "
-             "trained on real and phishing links, turns them into a score.")
-
-st.caption("Student research project. In testing the neural network missed about 20% of phishing "
-           "links and wrongly flagged about 21% of real ones. The dataset has known bias.")
+with about:
+    st.write("Three models were tested with 18 link clues. Lower is better.")
+    results = pd.DataFrame({"Missed phishing %": [25.6, 22.6, 19.7], "False alarms %": [15.8, 19.4, 20.5]},
+                           index=["Random Forest", "XGBoost", "Neural network"])
+    st.table(results.astype(str))
+    st.bar_chart(results, stack=False)
+    st.write("This website uses the neural network. The dataset has known bias, "
+             "so real-world results may be worse.")
