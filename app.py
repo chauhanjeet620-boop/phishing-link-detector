@@ -224,6 +224,22 @@ st.markdown("""<style>
 textarea, input {background:#151d3b !important; color:#eef2ff !important;}
 [data-testid="stFileUploaderDropzone"] {background:#151d3b;}
 [data-testid="stExpander"] {background:rgba(255,255,255,.04); border-radius:16px;}
+.stTabs [data-baseweb="tab-list"] {height:auto; overflow:visible;}
+.stMarkdown code, pre {white-space:pre-wrap !important; word-break:break-all !important;}
+@media (max-width: 640px) {
+  .block-container {padding:3.5rem .8rem 2rem !important;}
+  .hero {padding:.5rem 0 .8rem;}
+  .hero h1 {font-size:2.2rem;}
+  .chip {font-size:.72rem; padding:.15rem .55rem; margin:.15rem;}
+  .stTabs [data-baseweb="tab-list"] {display:grid; grid-template-columns:1fr 1fr; gap:.4rem;}
+  .stTabs [data-baseweb="tab"] {justify-content:center; min-height:44px; margin:0;}
+  .stButton, .stButton button, .stDownloadButton button {width:100% !important;}
+  .stButton button {min-height:46px;}
+  .card {padding:1rem .8rem; border-radius:16px;}
+  .card h3 {font-size:1.3rem;}
+  .big {font-size:2.2rem;}
+  input, textarea {font-size:16px !important;}
+}
 </style>""", unsafe_allow_html=True)
 st.markdown('<div class="hero"><h1>✅ TrustCheck</h1><p>Check before you click, scan or reply.</p>'
             '<span class="chip">🔗 Links</span><span class="chip">🔳 QR codes</span>'
