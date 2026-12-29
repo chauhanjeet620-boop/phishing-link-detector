@@ -202,49 +202,48 @@ def card(colour, icon, title, note):
 
 st.set_page_config(page_title="TrustCheck", page_icon="✅")
 st.markdown("""<style>
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap');
-.stApp {background: linear-gradient(160deg, #0b1020 0%, #111a36 55%, #1b1240 100%); color:#eef2ff;
-        font-family:'Poppins', sans-serif;}
-.stApp p, .stApp label, .stApp h2, .stApp h3, .stApp li, .stApp button p {font-family:'Poppins', sans-serif; color:#eef2ff;}
-.hero {text-align:center; padding:2rem 1rem 1.2rem;}
-.hero h1 {font-size:3.4rem; font-weight:800; margin:0; padding:0;
-          background:linear-gradient(90deg,#34d399,#38bdf8,#a78bfa); -webkit-background-clip:text;
-          -webkit-text-fill-color:transparent;}
-.chip {display:inline-block; margin:.25rem; padding:.25rem .8rem; border-radius:99px; font-size:.85rem;
-       border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.06);}
-.stTabs [data-baseweb="tab-list"] {gap:.4rem; flex-wrap:wrap;}
-.stTabs [data-baseweb="tab"] {background:rgba(255,255,255,.06); border-radius:99px; padding:.3rem 1rem; height:auto;}
-.stTabs [aria-selected="true"] {background:linear-gradient(90deg,#059669,#2563eb);}
-.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] {display:none;}
-.stButton button, .stDownloadButton button {border:0; border-radius:99px; padding:.5rem 1.4rem;
-        background:linear-gradient(90deg,#059669,#2563eb);}
-.card {text-align:center; border:1px solid; border-radius:22px; padding:1.4rem; margin:1rem 0;
-       background:rgba(255,255,255,.06); box-shadow:0 10px 30px rgba(0,0,0,.35);}
-.big {font-size:3rem;}
-textarea, input {background:#151d3b !important; color:#eef2ff !important;}
-[data-testid="stFileUploaderDropzone"] {background:#151d3b;}
-[data-testid="stExpander"] {background:rgba(255,255,255,.04); border-radius:16px;}
-.stTabs [data-baseweb="tab-list"] {height:auto; overflow:visible;}
-.stMarkdown code, pre {white-space:pre-wrap !important; word-break:break-all !important;}
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+.stApp {background-color:#030806; color:#d7ffe9;
+  background-image:linear-gradient(rgba(0,255,136,.05) 1px, transparent 1px),
+                   linear-gradient(90deg, rgba(0,255,136,.05) 1px, transparent 1px);
+  background-size:32px 32px;}
+header[data-testid="stHeader"] {background:transparent;}
+.stApp p, .stApp label, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp button p
+  {font-family:'Share Tech Mono', monospace; color:#d7ffe9;}
+.hero {border:1px solid #00ff88; border-radius:6px; padding:1.4rem; margin-bottom:1rem;
+       background:#06130d; box-shadow:0 0 24px rgba(0,255,136,.25); overflow:hidden;}
+.hero h1 {color:#00ff88; margin:0; padding:0; font-size:3rem; text-shadow:0 0 12px #00ff88;}
+.status {color:#00ff88; font-family:'Share Tech Mono', monospace; font-size:.8rem;}
+.scanline {height:2px; margin-top:.8rem; background:linear-gradient(90deg,transparent,#00ff88,transparent);
+           animation:scan 2.5s linear infinite;}
+@keyframes scan {from {transform:translateX(-100%);} to {transform:translateX(100%);}}
+[role="tablist"] {display:flex; flex-wrap:wrap; gap:.4rem; height:auto !important; overflow:visible !important;}
+[role="tab"] {border:1px solid #14532d !important; border-radius:4px; padding:.4rem .8rem !important;
+              background:#06130d; height:auto !important; margin:0 !important;}
+[role="tab"][aria-selected="true"] {background:#063d24; border-color:#00ff88 !important;}
+[data-baseweb="tab-highlight"], [data-baseweb="tab-border"] {display:none;}
+.stButton button, .stDownloadButton button {background:#06130d; border:1px solid #00ff88; border-radius:4px;}
+.stButton button:hover {background:#00ff88;}
+.stButton button:hover p {color:#030806;}
+.card {text-align:center; border:1px solid; border-radius:6px; padding:1.2rem; margin:1rem 0; background:#06130d;}
+.big {font-size:2.8rem;}
+textarea, input {background:#06130d !important; color:#00ff88 !important;
+                 font-family:'Share Tech Mono', monospace !important;}
+[data-testid="stFileUploaderDropzone"], [data-testid="stExpander"] {background:#06130d; border-radius:6px;}
+code, pre {white-space:pre-wrap !important; word-break:break-all !important;}
 @media (max-width: 640px) {
   .block-container {padding:3.5rem .8rem 2rem !important;}
-  .hero {padding:.5rem 0 .8rem;}
-  .hero h1 {font-size:2.2rem;}
-  .chip {font-size:.72rem; padding:.15rem .55rem; margin:.15rem;}
-  .stTabs [data-baseweb="tab-list"] {display:grid; grid-template-columns:1fr 1fr; gap:.4rem;}
-  .stTabs [data-baseweb="tab"] {justify-content:center; min-height:44px; margin:0;}
+  .hero {padding:1rem .8rem;}
+  .hero h1 {font-size:2rem;}
+  [role="tablist"] {display:grid !important; grid-template-columns:1fr 1fr;}
+  [role="tab"] {justify-content:center; min-height:44px;}
   .stButton, .stButton button, .stDownloadButton button {width:100% !important;}
-  .stButton button {min-height:46px;}
-  .card {padding:1rem .8rem; border-radius:16px;}
-  .card h3 {font-size:1.3rem;}
-  .big {font-size:2.2rem;}
   input, textarea {font-size:16px !important;}
 }
 </style>""", unsafe_allow_html=True)
-st.markdown('<div class="hero"><h1>✅ TrustCheck</h1><p>Check before you click, scan or reply.</p>'
-            '<span class="chip">🔗 Links</span><span class="chip">🔳 QR codes</span>'
-            '<span class="chip">📩 SMS</span><span class="chip">📧 Email</span>'
-            '<span class="chip">🖼️ Image labels</span></div>', unsafe_allow_html=True)
+st.markdown('<div class="hero"><div class="status">● SYSTEM ONLINE // CYBER THREAT SCANNER</div>'
+            '<h1>&gt;_ TrustCheck</h1><p>Analyse links, QR codes, messages and emails before you trust them.</p>'
+            '<div class="scanline"></div></div>', unsafe_allow_html=True)
 
 model = train_model()
 history = st.session_state.setdefault("history", [])
