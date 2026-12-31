@@ -154,6 +154,39 @@ def email_signs(sender, body):
         signs.append("Mentions a risky type of attachment")
     return list(dict.fromkeys(signs))
 
+ANSWERS = [
+    (r"lost|deducted|debited|money gone|scammed|fraud happened",
+     "Act fast. Call your bank, then call 1930. Keep screenshots and report at cybercrime.gov.in."),
+    (r"clicked|opened the link|tapped",
+     "Close the page. Don't type anything or install anything. If you typed a password, change it now. "
+     "If you gave bank details, call your bank."),
+    (r"otp|pin|cvv|password",
+     "Don't share your OTP, PIN, CVV or password with anyone, even someone who says they are from your bank."),
+    (r"qr|upi",
+     "Don't enter your UPI PIN to receive money. Entering your PIN after scanning sends money."),
+    (r"apk|install|app|screen",
+     "Don't install apps from links in messages, and don't share your screen with a caller."),
+    (r"kyc|blocked|suspend",
+     "Don't use the link in the message. Check with your bank using its official app, website or branch."),
+    (r"lottery|prize|won|reward|cashback|refund",
+     "Don't pay a fee or share details to claim a prize or refund you did not expect."),
+    (r"job|work from home|invest|profit|task",
+     "Don't pay money to get a job, and be very wary of promises of quick or guaranteed profit."),
+    (r"police|arrest|cbi|customs|parcel",
+     "Police do not arrest people over a video call. Don't pay. Hang up, tell your family and call 1930."),
+    (r"report|complain|1930|help",
+     "Call 1930 for money fraud in India, or report at cybercrime.gov.in."),
+    (r"link|website|phishing|safe|avoid|not do|don't",
+     "Don't tap links in unexpected messages. Don't trust a message only because it shows a company's name. "
+     "Don't act in a hurry."),
+]
+
+def reply(question):
+    for pattern, answer in ANSWERS:
+        if re.search(r"\b(?:" + pattern + r")", question.lower()):
+            return answer
+    return "I don't know that one. Try asking about OTP, QR codes, KYC messages, or what to do after clicking."
+
 def judge(link):
     """Returns (verdict, model score or None). The verdict is Looks safe or Not safe."""
     link = link.strip()
@@ -247,7 +280,7 @@ st.markdown('<div class="hero"><div class="status">● SYSTEM ONLINE // CYBER TH
 
 model = train_model()
 history = st.session_state.setdefault("history", [])
-scan, qr, msg, about = st.tabs(["🔍 Scan link", "🔳 Scan QR", "📩 Check message", "📊 Research"])
+scan, qr, msg, helptab, chat, about = st.tabs(["Scan link", "Scan QR", "Check message", "Help", "Chat", "Research"])
 
 with scan:
     link = st.text_input("Link to check", key="link")
@@ -298,6 +331,32 @@ with msg:
         st.caption("This check uses fixed English-word rules, not the neural network.")
         st.info("Lost money or shared details in India? Call 1930 quickly or visit cybercrime.gov.in, "
                 "and contact your bank.")
+
+with helptab:
+    st.subheader("What happened?")
+    case = st.radio("Choose one", ["I only received it", "I clicked the link",
+                                   "I shared details or lost money"], index=None)
+    steps = {
+        "I only received it": ["Don't reply or click.", "Take a screenshot.", "Block and report the sender."],
+        "I clicked the link": ["Close the page.", "Don't enter or install anything.",
+                               "Change any password you typed, using the real website."],
+        "I shared details or lost money": ["Call your bank now.", "Call 1930.",
+                                           "Keep screenshots and report at cybercrime.gov.in."],
+    }
+    for number, step in enumerate(steps.get(case, []), 1):
+        st.write(f"{number}. {step}")
+
+with chat:
+    st.write("Ask about staying safe. Answers are pre-written. Don't type private details.")
+    talk = st.session_state.setdefault("talk", [])
+    question = st.chat_input("Example: what should I not do with an OTP?")
+    if question:
+        talk.append((question, reply(question)))
+    for asked, answer in talk[-5:]:
+        with st.chat_message("user"):
+            st.write(asked)
+        with st.chat_message("assistant"):
+            st.write(answer)
 
 with about:
     st.write("Three models were tested with 18 link clues. Lower is better.")
