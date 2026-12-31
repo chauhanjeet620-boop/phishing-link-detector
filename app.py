@@ -112,7 +112,7 @@ def read_qr(file_bytes):
 def show_qr(content):
     if content.lower().startswith("upi://"):
         info = {k: v[0] for k, v in parse_qs(urlparse(content).query).items()}
-        card("#ffd166", "💸", "This is a UPI payment code", "Scanning it is for SENDING money.")
+        card("#d97706", "💸", "This is a UPI payment code", "Scanning it is for SENDING money.")
         st.write("**Pays to:**")
         st.code(info.get("pa", "not shown"))
         st.write("**Name written in the code** (anyone can type any name):")
@@ -133,7 +133,7 @@ def show_qr(content):
     if score is not None:
         st.progress(score, text=f"Neural network phishing score: {score * 100:.0f} out of 100")
     for sign in signs:
-        st.write("🔸 " + sign)
+        st.write("- " + sign)
 
 def email_signs(sender, body):
     """Fixed rules for common warning signs in a fake email."""
@@ -285,70 +285,25 @@ def warning_signs(found):
 
 def result(safe):
     if safe:
-        card("#06d6a0", "✅", "Looks safe", "This is an estimate, not a guarantee.")
+        card("#16a34a", "✅", "Looks safe", "This is an estimate, not a guarantee.")
     else:
-        card("#ff4d6d", "🚨", "Not safe", "Do not open it, reply or share any details.")
+        card("#dc2626", "🚨", "Not safe", "Do not open it, reply or share any details.")
 
 def card(colour, icon, title, note):
-    st.markdown(f'<div class="card" style="border-color:{colour}"><div class="big">{icon}</div>'
+    st.markdown(f'<div class="card" style="border-color:{colour}">'
                 f'<h3 style="color:{colour}">{title}</h3><p>{note}</p></div>', unsafe_allow_html=True)
 
-st.set_page_config(page_title="TrustCheck", page_icon="✅")
+st.set_page_config(page_title="TrustCheck", page_icon=None)
 st.markdown("""<style>
-@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
-.stApp {background-color:#030806; color:#d7ffe9;
-  background-image:linear-gradient(rgba(0,255,136,.05) 1px, transparent 1px),
-                   linear-gradient(90deg, rgba(0,255,136,.05) 1px, transparent 1px);
-  background-size:32px 32px;}
-header[data-testid="stHeader"] {background:transparent;}
-.stApp p, .stApp label, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp button p
-  {font-family:'Share Tech Mono', monospace; color:#d7ffe9;}
-.hero {border:1px solid #00ff88; border-radius:6px; padding:1.4rem; margin-bottom:1rem;
-       background:#06130d; box-shadow:0 0 24px rgba(0,255,136,.25); overflow:hidden;}
-.hero h1 {color:#00ff88; margin:0; padding:0; font-size:3rem; text-shadow:0 0 12px #00ff88;}
-.status {color:#00ff88; font-family:'Share Tech Mono', monospace; font-size:.8rem;}
-.scanline {height:2px; margin-top:.8rem; background:linear-gradient(90deg,transparent,#00ff88,transparent);
-           animation:scan 2.5s linear infinite;}
-@keyframes scan {from {transform:translateX(-100%);} to {transform:translateX(100%);}}
-[role="tablist"] {display:flex; flex-wrap:wrap; gap:.4rem; height:auto !important; overflow:visible !important;}
-[role="tab"] {border:1px solid #14532d !important; border-radius:4px; padding:.4rem .8rem !important;
-              background:#06130d; height:auto !important; margin:0 !important;}
-[role="tab"][aria-selected="true"] {background:#063d24; border-color:#00ff88 !important;}
-[data-baseweb="tab-highlight"], [data-baseweb="tab-border"] {display:none;}
-.stButton button, .stDownloadButton button {background:#06130d; border:1px solid #00ff88; border-radius:4px;}
-.stButton button:hover {background:#00ff88;}
-.stButton button:hover p {color:#030806;}
-.card {text-align:center; border:1px solid; border-radius:6px; padding:1.2rem; margin:1rem 0; background:#06130d;}
-.big {font-size:2.8rem;}
-textarea, input {background:#06130d !important; color:#00ff88 !important;
-                 font-family:'Share Tech Mono', monospace !important;}
-[data-testid="stFileUploaderDropzone"], [data-testid="stExpander"] {background:#06130d; border-radius:6px;}
+[role="tablist"] {flex-wrap:wrap; height:auto !important; overflow:visible !important;}
+.card {border-left:6px solid; border-radius:6px; padding:.8rem 1rem; margin:1rem 0;
+       background:rgba(128,128,128,.10);}
+.card h3 {margin:0; padding:0;}
+.card p {margin:.3rem 0 0;}
 code, pre {white-space:pre-wrap !important; word-break:break-all !important;}
-@media (max-width: 640px) {
-  .block-container {padding:3.5rem .8rem 2rem !important;}
-  .hero {padding:1rem .8rem;}
-  .hero h1 {font-size:2rem;}
-  [role="tablist"] {display:grid !important; grid-template-columns:1fr 1fr;}
-  [role="tab"] {justify-content:center; min-height:44px;}
-  .stButton, .stButton button, .stDownloadButton button {width:100% !important;}
-  input, textarea {font-size:16px !important;}
-}
-.scanline {margin-bottom:-.6rem;}
-[role="tab"]::after, [role="tablist"]::after, [role="tablist"]::before {display:none !important;}
-[role="tab"], [role="tablist"], [data-testid="stTabs"] div {box-shadow:none !important; border-bottom-color:#14532d !important;}
-[data-testid="stTabs"] [class*="SelectionIndicator"], [data-testid="stTabs"] [role="presentation"] {display:none !important;}
-@media (max-width: 640px) {
-  .hero {padding:.8rem;}
-  .hero p {margin-bottom:0;}
-  .stElementContainer, .element-container {width:100% !important;}
-  .stButton, .stButton > div, .stButton button, [data-testid="stButton"] button {width:100% !important;}
-}
-[data-testid="stChatInput"] > div {background:#06130d !important; border-color:#14532d !important;}
-[data-testid="stChatInput"] div, [data-testid="stChatInput"] textarea {background:#06130d !important;}
 </style>""", unsafe_allow_html=True)
-st.markdown('<div class="hero"><div class="status">● SYSTEM ONLINE // CYBER THREAT SCANNER</div>'
-            '<h1>&gt;_ TrustCheck</h1><p>Analyse links, QR codes, messages and emails before you trust them.</p>'
-            '<div class="scanline"></div></div>', unsafe_allow_html=True)
+st.title("TrustCheck")
+st.write("Check a link, QR code or message before you trust it.")
 
 model = train_model()
 history = st.session_state.setdefault("history", [])
@@ -356,11 +311,11 @@ scan, qr, msg, helptab, chat, about = st.tabs(["Scan link", "Scan QR", "Check me
 
 with scan:
     link = st.text_input("Link to check", key="link")
-    if st.button("🔍 Scan link", type="primary") and link.strip():
+    if st.button("Scan link", type="primary") and link.strip():
         verdict, score = judge(link)
         guesses = [] if verdict != "Not safe" else lookalikes(link)
         if guesses:
-            st.error("🕵️ This looks like it may be copying a well-known site.")
+            st.error("This looks like it may be copying a well-known site.")
             st.write("**Did you mean " + " or ".join(f"`{g}`" for g in guesses) + "?**")
             st.caption("Type the address yourself instead of tapping a link you were sent.")
         if verdict == "Not a link":
@@ -370,7 +325,7 @@ with scan:
             found = clues(clean_link(link))
             if verdict == "Not safe":
                 for sign in warning_signs(found):
-                    st.write("🔸 " + sign)
+                    st.write("- " + sign)
             if score is not None:
                 st.progress(score, text=f"Neural network phishing score: {score * 100:.0f} out of 100")
             with st.expander("See link clues"):
@@ -395,11 +350,11 @@ with msg:
     st.write("For SMS and email. Remove names and private numbers first.")
     sender = st.text_input("Sender's email address (leave empty for SMS)")
     body = st.text_area("Paste the message")
-    if st.button("📩 Check message", type="primary") and body.strip():
+    if st.button("Check message", type="primary") and body.strip():
         signs = email_signs(sender, body)
         result(not signs)
         for sign in signs:
-            st.write("🔸 " + sign)
+            st.write("- " + sign)
         st.caption("This check uses fixed English-word rules, not the neural network.")
         st.info("Lost money or shared details in India? Call 1930 quickly or visit cybercrime.gov.in, "
                 "and contact your bank.")
