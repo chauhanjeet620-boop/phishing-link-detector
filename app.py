@@ -157,9 +157,6 @@ def email_signs(sender, body):
         signs.append("Mentions a risky type of attachment")
     return list(dict.fromkeys(signs))
 
-def use_example(text):
-    st.session_state["link"] = text
-
 def judge(link):
     """Returns (verdict, score). Score is None when the app will not judge."""
     link = link.strip()
@@ -223,6 +220,16 @@ code, pre {white-space:pre-wrap !important; word-break:break-all !important;}
   .stButton, .stButton button, .stDownloadButton button {width:100% !important;}
   input, textarea {font-size:16px !important;}
 }
+.scanline {margin-bottom:-.6rem;}
+[role="tab"]::after, [role="tablist"]::after, [role="tablist"]::before {display:none !important;}
+[role="tab"], [role="tablist"], [data-testid="stTabs"] div {box-shadow:none !important; border-bottom-color:#14532d !important;}
+[data-testid="stTabs"] [class*="SelectionIndicator"], [data-testid="stTabs"] [role="presentation"] {display:none !important;}
+@media (max-width: 640px) {
+  .hero {padding:.8rem;}
+  .hero p {margin-bottom:0;}
+  .stElementContainer, .element-container {width:100% !important;}
+  .stButton, .stButton > div, .stButton button, [data-testid="stButton"] button {width:100% !important;}
+}
 </style>""", unsafe_allow_html=True)
 st.markdown('<div class="hero"><div class="status">● SYSTEM ONLINE // CYBER THREAT SCANNER</div>'
             '<h1>&gt;_ TrustCheck</h1><p>Analyse links, QR codes, messages and emails before you trust them.</p>'
@@ -233,10 +240,6 @@ history = st.session_state.setdefault("history", [])
 scan, qr, msg, about = st.tabs(["🔍 Scan link", "🔳 Scan QR", "📩 Check message", "📊 Research"])
 
 with scan:
-    left, right = st.columns(2)
-    left.button("📘 Try a Wikipedia page", on_click=use_example, args=("en.wikipedia.org/wiki/Computer",))
-    right.button("🎣 Try a made-up trap", on_click=use_example,
-                 args=("secure-login-verify.account-update.example.com/bank",))
     link = st.text_input("Link to check", key="link")
     if st.button("🔍 Scan link", type="primary") and link.strip():
         verdict, score = judge(link)
