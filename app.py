@@ -273,6 +273,8 @@ code, pre {white-space:pre-wrap !important; word-break:break-all !important;}
   .stElementContainer, .element-container {width:100% !important;}
   .stButton, .stButton > div, .stButton button, [data-testid="stButton"] button {width:100% !important;}
 }
+[data-testid="stChatInput"] > div {background:#06130d !important; border-color:#14532d !important;}
+[data-testid="stChatInput"] div, [data-testid="stChatInput"] textarea {background:#06130d !important;}
 </style>""", unsafe_allow_html=True)
 st.markdown('<div class="hero"><div class="status">● SYSTEM ONLINE // CYBER THREAT SCANNER</div>'
             '<h1>&gt;_ TrustCheck</h1><p>Analyse links, QR codes, messages and emails before you trust them.</p>'
@@ -349,7 +351,7 @@ with helptab:
 with chat:
     st.write("Ask about staying safe. Answers are pre-written. Don't type private details.")
     talk = st.session_state.setdefault("talk", [])
-    question = st.chat_input("Example: what should I not do with an OTP?")
+    question = st.chat_input("Type your question")
     if question:
         talk.append((question, reply(question)))
     for asked, answer in talk[-5:]:
