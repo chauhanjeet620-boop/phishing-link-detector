@@ -128,12 +128,9 @@ def show_qr(content):
         return
     signs = sms_signs(content)[0]
     verdict, score = judge(content)
-    if (score is not None and score >= 0.5) or signs:
-        card("#ff4d6d", "🚨", "Be very careful", "Do not open this link unless you are sure who made the code.")
-    else:
-        card("#ffd166", "🤔", "No strong warning signs found", "This does not prove the code is safe.")
+    result(verdict == "Looks safe" and not signs)
     if score is not None:
-        st.progress(score, text=f"Phishing score: {score * 100:.0f} out of 100")
+        st.progress(score, text=f"Neural network phishing score: {score * 100:.0f} out of 100")
     for sign in signs:
         st.write("🔸 " + sign)
 
@@ -158,14 +155,21 @@ def email_signs(sender, body):
     return list(dict.fromkeys(signs))
 
 def judge(link):
-    """Returns (verdict, score). Score is None when the app will not judge."""
+    """Returns (verdict, model score or None). The verdict is Looks safe or Not safe."""
     link = link.strip()
     if " " in link:
         return "Not a link", None
-    if "/" not in clean_link(link).rstrip("/"):
-        return "Can't judge a website name", None
-    score = float(model.predict_proba(pd.DataFrame([clues(clean_link(link))]))[0][1])
-    return ("High risk" if score >= 0.8 else "Medium risk" if score >= 0.5 else "No strong warning signs"), score
+    url = clean_link(link)
+    host = re.split(r"[/?#]", url)[0].split("@")[-1].split(":")[0]
+    if host in KNOWN + ["youtu.be", "en.wikipedia.org"] and "@" not in url.split("/")[0]:
+        return "Looks safe", None
+    if lookalikes(link) or host in SHORTENERS or host.endswith(ODD_ENDINGS):
+        return "Not safe", None
+    if "/" not in url.rstrip("/"):
+        # The model is biased for bare website names, so fixed rules decide these
+        return ("Not safe" if warning_signs(clues(url)) else "Looks safe"), None
+    score = float(model.predict_proba(pd.DataFrame([clues(url)]))[0][1])
+    return ("Not safe" if score >= 0.5 else "Looks safe"), score
 
 def warning_signs(found):
     checks = [(found["risky_words"], "Contains words often used in scams"),
@@ -175,6 +179,12 @@ def warning_signs(found):
               (found["subdomains"] >= 2, "Many parts before the main name"),
               (found["length"] > 75, "Very long link")]
     return [text for hit, text in checks if hit]
+
+def result(safe):
+    if safe:
+        card("#06d6a0", "✅", "Looks safe", "This is an estimate, not a guarantee.")
+    else:
+        card("#ff4d6d", "🚨", "Not safe", "Do not open it, reply or share any details.")
 
 def card(colour, icon, title, note):
     st.markdown(f'<div class="card" style="border-color:{colour}"><div class="big">{icon}</div>'
@@ -243,28 +253,24 @@ with scan:
     link = st.text_input("Link to check", key="link")
     if st.button("🔍 Scan link", type="primary") and link.strip():
         verdict, score = judge(link)
-        guesses = [] if " " in link.strip() else lookalikes(link)
+        guesses = [] if verdict != "Not safe" else lookalikes(link)
         if guesses:
             st.error("🕵️ This looks like it may be copying a well-known site.")
             st.write("**Did you mean " + " or ".join(f"`{g}`" for g in guesses) + "?**")
             st.caption("Type the address yourself instead of tapping a link you were sent.")
-        if score is None:
-            card("#ffd166", "🤔", verdict, "Please paste a full page link without spaces.")
+        if verdict == "Not a link":
+            st.info("Please paste only the link, without spaces.")
         else:
-            colour, icon = (("#ff4d6d", "🚨") if score >= 0.8 else
-                            ("#ffd166", "⚠️") if score >= 0.5 else ("#06d6a0", "✅"))
-            card(colour, icon, verdict, "This is an estimate, not proof that a link is safe or unsafe.")
-            st.progress(score, text=f"Phishing score: {score * 100:.0f} out of 100")
+            result(verdict == "Looks safe")
             found = clues(clean_link(link))
-            a, b, c = st.columns(3)
-            a.metric("Length", found["length"])
-            b.metric("Slashes", found["slashes"])
-            c.metric("Risky words", found["risky_words"])
-            for sign in warning_signs(found):
-                st.write("🔸 " + sign)
-            with st.expander("See all 18 clues"):
+            if verdict == "Not safe":
+                for sign in warning_signs(found):
+                    st.write("🔸 " + sign)
+            if score is not None:
+                st.progress(score, text=f"Neural network phishing score: {score * 100:.0f} out of 100")
+            with st.expander("See link clues"):
                 st.table(pd.DataFrame({"clue": list(found), "value": [str(round(v, 2)) for v in found.values()]}))
-            history.append({"link": link, "result": verdict, "score": f"{score * 100:.0f}"})
+            history.append({"link": link, "result": verdict})
     if history:
         st.subheader("Your recent scans")
         st.table(pd.DataFrame(history[-5:][::-1]))
@@ -286,12 +292,7 @@ with msg:
     body = st.text_area("Paste the message")
     if st.button("📩 Check message", type="primary") and body.strip():
         signs = email_signs(sender, body)
-        if len(signs) >= 2:
-            card("#ff4d6d", "🚨", "Likely a scam", "Do not click links, open files or reply.")
-        elif signs:
-            card("#ffd166", "⚠️", "Be careful", "Check with the company using its official app or website.")
-        else:
-            card("#ffd166", "🤔", "No common scam signs found", "This does not prove the message is genuine.")
+        result(not signs)
         for sign in signs:
             st.write("🔸 " + sign)
         st.caption("This check uses fixed English-word rules, not the neural network.")
