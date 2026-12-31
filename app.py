@@ -1,11 +1,10 @@
 """TrustCheck: scam and phishing checker. Run: python -m streamlit run app.py"""
-import io, re, math
+import re, math
 from collections import Counter
 from difflib import get_close_matches
 import pandas as pd
 import numpy as np
 import cv2
-from PIL import Image
 from urllib.parse import urlparse, parse_qs
 import streamlit as st
 from sklearn.pipeline import make_pipeline
@@ -158,22 +157,6 @@ def email_signs(sender, body):
         signs.append("Mentions a risky type of attachment")
     return list(dict.fromkeys(signs))
 
-def image_check(file_bytes):
-    """Looks for labels inside the picture file. It does not study the picture itself."""
-    picture = Image.open(io.BytesIO(file_bytes))
-    exif = picture.getexif()
-    software = str(exif.get(305, ""))
-    notes = " ".join([software] + [f"{k} {v}" for k, v in picture.info.items() if isinstance(v, str)]).lower()
-    found = [n for n in ["midjourney", "dall-e", "dall·e", "stable diffusion", "firefly", "comfyui",
-                         "sampler:"] if n in notes]
-    if found or b"trainedAlgorithmicMedia" in file_bytes or "parameters" in picture.info or "prompt" in picture.info:
-        return "ai", "The file contains a label or settings left by an AI tool."
-    camera = f"{exif.get(271, '')} {exif.get(272, '')}".strip()
-    if camera:
-        return "camera", f"The file says it was taken with: {camera}. Such details can be edited or faked."
-    return "unknown", ("No AI label and no camera details. Screenshots, WhatsApp and websites often "
-                       "remove them, so this says nothing either way.")
-
 def use_example(text):
     st.session_state["link"] = text
 
@@ -247,7 +230,7 @@ st.markdown('<div class="hero"><div class="status">● SYSTEM ONLINE // CYBER TH
 
 model = train_model()
 history = st.session_state.setdefault("history", [])
-scan, qr, sms, mail, photo, many, game = st.tabs(["🔍 Scan", "🔳 Scan QR", "📩 Check SMS", "📧 Email", "🖼️ AI image", "📋 Check many", "🎮 Spot the phish"])
+scan, qr, msg, about = st.tabs(["🔍 Scan link", "🔳 Scan QR", "📩 Check message", "📊 Research"])
 
 with scan:
     left, right = st.columns(2)
@@ -294,85 +277,33 @@ with qr:
         else:
             st.warning("I couldn't read a QR code. Crop the picture close to the code and try again.")
 
-with sms:
-    message = st.text_area("Paste the whole SMS here. Remove your name and numbers first.")
-    if st.button("📩 Check message", type="primary") and message.strip():
-        signs, links = sms_signs(message)
+with msg:
+    st.write("For SMS and email. Remove names and private numbers first.")
+    sender = st.text_input("Sender's email address (leave empty for SMS)")
+    body = st.text_area("Paste the message")
+    if st.button("📩 Check message", type="primary") and body.strip():
+        signs = email_signs(sender, body)
         if len(signs) >= 2:
-            card("#ff4d6d", "🚨", "Likely a scam", "Do not tap the link or reply.")
+            card("#ff4d6d", "🚨", "Likely a scam", "Do not click links, open files or reply.")
         elif signs:
             card("#ffd166", "⚠️", "Be careful", "Check with the company using its official app or website.")
         else:
-            card("#ffd166", "🤔", "No common scam signs found", "This does not prove the message is safe.")
+            card("#ffd166", "🤔", "No common scam signs found", "This does not prove the message is genuine.")
         for sign in signs:
             st.write("🔸 " + sign)
+        st.caption("This check uses fixed English-word rules, not the neural network.")
         st.info("Lost money or shared details in India? Call 1930 quickly or visit cybercrime.gov.in, "
                 "and contact your bank.")
 
-with mail:
-    sender = st.text_input("Sender's email address")
-    body = st.text_area("Paste the email message. Remove private details first.")
-    if st.button("📧 Check email", type="primary") and body.strip():
-        signs = email_signs(sender, body)
-        if len(signs) >= 2:
-            card("#ff4d6d", "🚨", "Likely a fake email", "Do not click links, open files or reply.")
-        elif signs:
-            card("#ffd166", "⚠️", "Be careful", "Contact the company using its official website.")
-        else:
-            card("#ffd166", "🤔", "No common warning signs found", "This does not prove the email is genuine.")
-        for sign in signs:
-            st.write("🔸 " + sign)
-
-with photo:
-    st.write("Looks for **AI labels hidden in the file**. It cannot judge the picture by how it looks.")
-    upload = st.file_uploader("Upload the original image file", type=["png", "jpg", "jpeg", "webp"], key="photo")
-    if upload:
-        st.image(upload, width=250)
-        try:
-            kind, why = image_check(upload.getvalue())
-        except Exception:
-            kind, why = "unknown", "This file could not be read."
-        if kind == "ai":
-            card("#ff4d6d", "🤖", "Marked as AI-made", why)
-        elif kind == "camera":
-            card("#ffd166", "📷", "Camera details found", why)
-        else:
-            card("#ffd166", "🤷", "Can't tell", why)
-
-with many:
-    text = st.text_area("Paste one link on each line (up to 20)")
-    if st.button("Check all") and text.strip():
-        rows = []
-        for item in [t for t in text.splitlines() if t.strip()][:20]:
-            verdict, score = judge(item)
-            rows.append({"link": item, "result": verdict, "score": "-" if score is None else f"{score * 100:.0f}"})
-        table = pd.DataFrame(rows)
-        st.table(table)
-        st.download_button("⬇️ Download results", table.to_csv(index=False), "results.csv")
-
-with game:
-    st.write("Which would you not trust? These links are made up.")
-    questions = [
-        ("library.example.org/books/history", "paypa1-secure.example.net/login", 1),
-        ("account-verify.bank-update.example.com/confirm", "school.example.edu/timetable", 0),
-        ("shop.example.com/cart", "192.0.2.15/bank/password", 1),
-    ]
-    right_answers = 0
-    for i, (first, second, bad) in enumerate(questions):
-        pick = st.radio(f"Round {i + 1}", [first, second], index=None, key=f"q{i}")
-        if pick:
-            if pick == [first, second][bad]:
-                right_answers += 1
-                st.success("Correct! That one has warning signs.")
-            else:
-                st.error("Not quite. Look for odd words, numbers and hyphens.")
-    st.subheader(f"Your score: {right_answers} / {len(questions)}")
-
-with st.expander("📊 Research results"):
+with about:
     st.write("Three models were tested with 18 link clues. Lower is better.")
     results = pd.DataFrame({"Missed phishing %": [25.6, 22.6, 19.7], "False alarms %": [15.8, 19.4, 20.5]},
                            index=["Random Forest", "XGBoost", "Neural network"])
     st.table(results.astype(str))
     st.bar_chart(results, stack=False)
-    st.write("This website uses the neural network. The dataset has known bias, "
-             "so real-world results may be worse.")
+    st.write("This website uses the neural network.")
+    st.subheader("Dataset bias we found")
+    st.write("Links with no slash: 23.1% of phishing links, but only 0.1% of real ones. "
+             "A model can use this as a shortcut.")
+    st.write("Fairer test (only links with a slash): the neural network missed 28.3% of phishing "
+             "and wrongly flagged 23.9% of real links.")
