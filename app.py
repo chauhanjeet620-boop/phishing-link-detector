@@ -334,16 +334,21 @@ code, pre {white-space:pre-wrap !important; word-break:break-all !important;}
   .stButton, .stButton button {width:100% !important;}
   input, textarea {font-size:16px !important;}
 }
+.helpline {display:block; text-align:center; margin-top:2rem; padding:1.2rem; border-radius:12px;
+           background:#3b0d14; border:2px solid #f87171; text-decoration:none !important;
+           font-family:'IBM Plex Sans',sans-serif;}
+.helpline span {display:block; color:#fecaca; font-size:1rem;}
+.helpline b {display:block; color:#ffffff; font-size:2.6rem; line-height:1.2;}
+[role="tab"]::after, [role="tablist"]::after, [role="tablist"]::before,
+[data-testid="stTabs"] [role="presentation"] {display:none !important;}
+[role="tab"], [role="tablist"], [data-testid="stTabs"] div {box-shadow:none !important;}
 </style>""", unsafe_allow_html=True)
 st.markdown(
     '<div class="brand"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4ea1ff" '
     'stroke-width="2"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/>'
     '<path d="M8.5 12l2.5 2.5 4.5-5"/></svg>TrustCheck</div>'
     '<div class="hero"><h1>Think it is a scam?<br><em>Check it first.</em></h1>'
-    '<p>Links, QR codes and messages, checked before you act.</p></div>'
-    '<div class="tiles"><div class="tile"><b>18</b><span>clues read from each link</span></div>'
-    '<div class="tile"><b>3</b><span>models compared</span></div>'
-    '<div class="tile"><b>1930</b><span>cyber fraud helpline</span></div></div>',
+    '<p>Links, QR codes and messages, checked before you act.</p></div>',
     unsafe_allow_html=True)
 
 model = train_model()
@@ -442,3 +447,6 @@ with about:
              "A model can use this as a shortcut.")
     st.write("Fairer test (only links with a slash): the neural network missed 28.3% of phishing "
              "and wrongly flagged 23.9% of real links.")
+
+st.markdown('<a class="helpline" href="tel:1930"><span>Lost money to a scam? Call now</span><b>1930</b>'
+            '<span>or report at cybercrime.gov.in</span></a>', unsafe_allow_html=True)
