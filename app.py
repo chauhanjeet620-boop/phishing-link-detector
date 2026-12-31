@@ -295,15 +295,56 @@ def card(colour, icon, title, note):
 
 st.set_page_config(page_title="TrustCheck", page_icon=None)
 st.markdown("""<style>
-[role="tablist"] {flex-wrap:wrap; height:auto !important; overflow:visible !important;}
-.card {border-left:6px solid; border-radius:6px; padding:.8rem 1rem; margin:1rem 0;
-       background:rgba(128,128,128,.10);}
-.card h3 {margin:0; padding:0;}
-.card p {margin:.3rem 0 0;}
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&display=swap');
+.stApp {background:radial-gradient(ellipse at 80% 0%, #10264d 0%, #0a1222 45%, #070c17 100%); color:#e6edf7;}
+header[data-testid="stHeader"] {background:transparent;}
+.stApp p, .stApp label, .stApp li, .stApp h1, .stApp h2, .stApp h3, .stApp button p
+  {font-family:'IBM Plex Sans', sans-serif; color:#e6edf7;}
+.brand {display:flex; align-items:center; gap:.6rem; font:700 1.1rem 'IBM Plex Sans',sans-serif;
+        border-bottom:1px solid #1e2d4d; padding-bottom:.8rem;}
+.hero {padding:1.6rem 0 .6rem;}
+.hero h1 {font-size:2.5rem; line-height:1.15; margin:0; padding:0;}
+.hero em {font-style:normal; color:#4ea1ff;}
+.hero p {color:#93a4c3 !important;}
+.tiles {display:grid; grid-template-columns:repeat(3,1fr); gap:.7rem; margin:.4rem 0 1.2rem;}
+.tile {background:#0e1930; border:1px solid #1e2d4d; border-top:2px solid #4ea1ff; border-radius:8px;
+       padding:.7rem .9rem; font-family:'IBM Plex Sans',sans-serif;}
+.tile b {display:block; font-size:1.4rem;} .tile span {font-size:.8rem; color:#93a4c3;}
+[role="tablist"] {flex-wrap:wrap; height:auto !important; overflow:visible !important; gap:.2rem;
+                  background:#0e1930; border:1px solid #1e2d4d; border-radius:10px; padding:.3rem;}
+[role="tab"] {flex:1; justify-content:center; border-radius:7px; padding:.45rem .7rem !important;
+              height:auto !important; margin:0 !important;}
+[role="tab"][aria-selected="true"] {background:#1d4ed8;}
+[data-baseweb="tab-highlight"], [data-baseweb="tab-border"] {display:none;}
+.stButton button {background:#1d4ed8; border:1px solid #3b82f6; border-radius:8px; padding:.5rem 1.6rem;}
+.stButton button:hover {background:#2563eb; border-color:#93c5fd;}
+textarea, input {background:#0e1930 !important; color:#e6edf7 !important;}
+[data-testid="stFileUploaderDropzone"], [data-testid="stExpander"],
+[data-testid="stChatInput"] div {background:#0e1930 !important;}
+.card {border:1px solid; border-left-width:6px; border-radius:8px; padding:.9rem 1.1rem; margin:1rem 0;
+       background:#0e1930;}
+.card h3 {margin:0; padding:0;} .card p {margin:.3rem 0 0;}
 code, pre {white-space:pre-wrap !important; word-break:break-all !important;}
+@media (max-width:640px) {
+  .block-container {padding:3.5rem .9rem 2rem !important;}
+  .hero h1 {font-size:1.8rem;}
+  .tiles {gap:.4rem;} .tile {padding:.5rem;} .tile b {font-size:1.1rem;} .tile span {font-size:.68rem;}
+  [role="tablist"] {display:grid !important; grid-template-columns:1fr 1fr 1fr;}
+  [role="tab"] {min-height:42px;}
+  .stButton, .stButton button {width:100% !important;}
+  input, textarea {font-size:16px !important;}
+}
 </style>""", unsafe_allow_html=True)
-st.title("TrustCheck")
-st.write("Check a link, QR code or message before you trust it.")
+st.markdown(
+    '<div class="brand"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4ea1ff" '
+    'stroke-width="2"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/>'
+    '<path d="M8.5 12l2.5 2.5 4.5-5"/></svg>TrustCheck</div>'
+    '<div class="hero"><h1>Think it is a scam?<br><em>Check it first.</em></h1>'
+    '<p>Links, QR codes and messages, checked before you act.</p></div>'
+    '<div class="tiles"><div class="tile"><b>18</b><span>clues read from each link</span></div>'
+    '<div class="tile"><b>3</b><span>models compared</span></div>'
+    '<div class="tile"><b>1930</b><span>cyber fraud helpline</span></div></div>',
+    unsafe_allow_html=True)
 
 model = train_model()
 history = st.session_state.setdefault("history", [])
