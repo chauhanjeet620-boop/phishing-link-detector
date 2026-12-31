@@ -1,5 +1,6 @@
 """TrustCheck: scam and phishing checker. Run: python -m streamlit run app.py"""
-import re, math
+import re, math, json
+import urllib.request
 from collections import Counter
 from difflib import get_close_matches
 import pandas as pd
@@ -155,37 +156,106 @@ def email_signs(sender, body):
     return list(dict.fromkeys(signs))
 
 ANSWERS = [
-    (r"lost|deducted|debited|money gone|scammed|fraud happened",
+    (r"example|types? of|kinds? of|common (fraud|scam)",
+     "Common frauds: fake KYC or account-blocked messages; lottery and cashback offers; QR codes that take "
+     "money instead of giving it; fake job or investment offers; callers posing as police or bank staff; "
+     "and links that copy real websites."),
+    (r"lost|deducted|debited|money gone|got scammed|been scammed",
      "Act fast. Call your bank, then call 1930. Keep screenshots and report at cybercrime.gov.in."),
-    (r"clicked|opened the link|tapped",
-     "Close the page. Don't type anything or install anything. If you typed a password, change it now. "
-     "If you gave bank details, call your bank."),
-    (r"otp|pin|cvv|password",
-     "Don't share your OTP, PIN, CVV or password with anyone, even someone who says they are from your bank."),
+    (r"hacked|someone (logged|using)|account taken",
+     "Change the password from a device you trust, sign out of other devices and turn on two-step "
+     "verification. If you can't get in, use the service's official account recovery."),
+    (r"clicked|opened|tapped|pressed",
+     "Close the page. Don't type or install anything. If you typed a password, change it using the real "
+     "website. If you gave bank details, call your bank and 1930."),
+    (r"blackmail\w*|threaten\w*|morph\w*|my (photo|video)s?",
+     "Don't pay. Save the messages, block the person, tell someone you trust and report at "
+     "cybercrime.gov.in or call 1930."),
+    (r"otp|pin|cvv",
+     "Never share your OTP, PIN or CVV with anyone, even someone who says they are from your bank."),
+    (r"password|two step|2fa",
+     "Use a long, different password for each account and turn on two-step verification. Never share passwords."),
     (r"qr|upi",
-     "Don't enter your UPI PIN to receive money. Entering your PIN after scanning sends money."),
-    (r"apk|install|app|screen",
+     "You don't need your UPI PIN to receive money. Entering it after scanning a code sends money."),
+    (r"loan", "Check that a loan app is backed by a registered lender. Don't give it access to contacts or photos, "
+     "and don't pay a fee to get a loan."),
+    (r"apk|install|apps?|screen|anydesk",
      "Don't install apps from links in messages, and don't share your screen with a caller."),
-    (r"kyc|blocked|suspend",
-     "Don't use the link in the message. Check with your bank using its official app, website or branch."),
-    (r"lottery|prize|won|reward|cashback|refund",
+    (r"kyc|blocked|suspend|bank",
+     "Don't use the link or number in the message. Contact your bank through its official app, website or branch."),
+    (r"lottery|prize|(you|i) (have )?won|won a|reward|cashback|refund|gift",
      "Don't pay a fee or share details to claim a prize or refund you did not expect."),
-    (r"job|work from home|invest|profit|task",
-     "Don't pay money to get a job, and be very wary of promises of quick or guaranteed profit."),
-    (r"police|arrest|cbi|customs|parcel",
+    (r"job|work from home|invest|profit|task|crypto",
+     "Don't pay to get a job, and don't trust promises of quick or guaranteed profit."),
+    (r"police|arrest|cbi|customs|parcel|courier",
      "Police do not arrest people over a video call. Don't pay. Hang up, tell your family and call 1930."),
-    (r"report|complain|1930|help",
-     "Call 1930 for money fraud in India, or report at cybercrime.gov.in."),
-    (r"link|website|phishing|safe|avoid|not do|don't",
+    (r"whatsapp|instagram|facebook|friend asking",
+     "If a friend asks for money online, call them on a number you already know. Never share login codes."),
+    (r"wifi|wi fi", "Avoid banking on public Wi-Fi. Use your own mobile data instead."),
+    (r"identify|spot|recognise|recognize|know if|real or fake|fake",
+     "Warning signs: pressure to act quickly, requests for OTP or money, odd web addresses, short links "
+     "and offers that sound too good. Check through the official app or website."),
+    (r"report|complain|1930|helpline",
+     "For cyber fraud in India call 1930, or report at cybercrime.gov.in."),
+    (r"phishing", "Phishing is when someone pretends to be a trusted person or company to steal your "
+     "details or money."),
+    (r"hi|hello|hey", "Hello. Ask me about scams, OTPs, QR codes or what to do after clicking a link."),
+    (r"thank|thanks", "You're welcome. Stay safe."),
+    (r"link|website|safe|avoid|not do|dont",
      "Don't tap links in unexpected messages. Don't trust a message only because it shows a company's name. "
      "Don't act in a hurry."),
 ]
 
+WORDS_KNOWN = ["example", "clicked", "password", "phishing", "lottery", "police", "blocked", "install",
+               "hacked", "cashback", "refund", "report", "scammed", "invest", "money", "identify"]
+
 def reply(question):
+    words = re.sub(r"[^a-z0-9 ]", "", question.lower().replace("-", " ")).split()
+    fixed = []
+    for word in words:  # repair small spelling mistakes
+        close = get_close_matches(word, WORDS_KNOWN, n=1, cutoff=0.8) if len(word) > 4 else []
+        fixed.append(close[0] if close else word)
+    text = " ".join(fixed)
     for pattern, answer in ANSWERS:
-        if re.search(r"\b(?:" + pattern + r")", question.lower()):
+        if re.search(r"\b(?:" + pattern + r")(?:s|es|ed)?\b", text):
             return answer
-    return "I don't know that one. Try asking about OTP, QR codes, KYC messages, or what to do after clicking."
+    return ("I can only answer online safety questions from my saved list. The basic rules: don't share "
+            "OTPs or passwords, don't pay or click in a hurry, and check with the company yourself. "
+            "For fraud, call 1930.")
+
+AI_MODEL = "gemini-3.5-flash-lite"
+AI_RULES = ("You are the safety helper in TrustCheck, a student project about online scams in India. "
+            "Answer online safety and fraud questions correctly, in plain short words, in under 90 words, "
+            "in the language of the question. If unsure, say so. For money fraud give only the helpline 1930 "
+            "and cybercrime.gov.in; never invent phone numbers or websites. Never ask for private details. "
+            "Politely decline unrelated topics.")
+URGENT = r"\b(lost|debited|deducted|otp|cvv|clicked|blackmail\w*|arrest)\b"
+
+def ask_ai(question):
+    """Returns (answer, problem). The key is read from Streamlit Secrets."""
+    try:
+        body = {"system_instruction": {"parts": [{"text": AI_RULES}]},
+                "contents": [{"parts": [{"text": question[:500]}]}]}
+        request = urllib.request.Request(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{AI_MODEL}:generateContent",
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json", "x-goog-api-key": st.secrets["GEMINI_API_KEY"]})
+        with urllib.request.urlopen(request, timeout=30) as response:
+            parts = json.load(response)["candidates"][0]["content"]["parts"]
+        return "".join(p.get("text", "") for p in parts if not p.get("thought")).strip(), ""
+    except Exception as error:
+        return "", str(getattr(error, "code", type(error).__name__))
+
+def answer(question, used):
+    """Saved answers for urgent questions, the AI for the rest, saved answers if the AI fails."""
+    if re.search(URGENT, question.lower()):
+        return reply(question), "Saved safety answer"
+    if used < 20:
+        text, problem = ask_ai(question)
+        if text:
+            return text, "AI answer, may contain mistakes"
+        return reply(question), f"Saved answer (AI unavailable: {problem})"
+    return reply(question), "Saved answer (question limit reached)"
 
 def judge(link):
     """Returns (verdict, model score or None). The verdict is Looks safe or Not safe."""
@@ -349,16 +419,19 @@ with helptab:
         st.write(f"{number}. {step}")
 
 with chat:
-    st.write("Ask about staying safe. Answers are pre-written. Don't type private details.")
+    st.write("Ask about online safety. Questions may be sent to Google's AI, so don't type private details.")
     talk = st.session_state.setdefault("talk", [])
     question = st.chat_input("Type your question")
     if question:
-        talk.append((question, reply(question)))
-    for asked, answer in talk[-5:]:
+        used = sum(1 for t in talk if t[2].startswith("AI"))
+        with st.spinner("Thinking..."):
+            talk.append((question, *answer(question, used)))
+    for asked, said, source in talk[-5:]:
         with st.chat_message("user"):
             st.write(asked)
         with st.chat_message("assistant"):
-            st.write(answer)
+            st.write(said)
+            st.caption(source)
 
 with about:
     st.write("Three models were tested with 18 link clues. Lower is better.")
