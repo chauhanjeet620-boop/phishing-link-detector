@@ -419,7 +419,8 @@ with helptab:
         st.write(f"{number}. {step}")
 
 with chat:
-    st.write("Ask about online safety. Questions may be sent to Google's AI, so don't type private details.")
+    st.write("Ask me anything about staying safe online.")
+    st.caption("Uses Google AI. Please leave out personal details.")
     talk = st.session_state.setdefault("talk", [])
     question = st.chat_input("Type your question")
     if question:
